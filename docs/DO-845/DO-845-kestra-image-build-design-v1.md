@@ -3,7 +3,7 @@
 ## 1. 目标
 
 在 fork `dolfly/kestra` 上建立一条「fork 发布线 + 自建 slim 镜像 + CI 构建」链路，
-产出私有镜像 `ghcr.io/dolfly/kestra:2.1.3-dolfly.1`，供父卡 DO-834 在 MYNAS 上用
+产出镜像 `ghcr.io/dolfly/kestra:2.1.3-dolfly.1`（包可见性说明见 §7），供父卡 DO-834 在 MYNAS 上用
 compose 部署（部署本身归 KO/`rd_deploy`，不在本卡范围）。
 
 ## 2. 分支策略
@@ -58,6 +58,11 @@ docker build --build-arg BASE_IMAGE=ghcr.io/kestra-io/kestra-base:latest-slim .
 冒烟测试：`docker run --rm <image> --version` 输出必须包含 `2.1.3`，
 即自测「镜像版本输出为 2.1.3」这一条。
 
+> **前置条件（仓库设置，非代码）**：fork 的 `Settings → Actions → General → Workflow
+> permissions` 必须为 **Read and write permissions**（`default_workflow_permissions: write`）。
+> 实测「read」档（读仓库内容与包）即使 workflow 显式声明 `permissions: packages: write`，
+> `GITHUB_TOKEN` 推 GHCR 仍被 registry 拒（`denied`）；本卡已将该设置改为 write。
+
 继承的上游 CI 处理：fork 复制了上游全部 workflow，其中 `pull-request.yml` 与
 `security-scan.yml` 会在每个 PR 上触发，且依赖 `kestra-io` 的组织 secrets / DockerHub /
 GCP WIF / Develocity 等 fork 不具备的设施，必然失败。本卡随 PR **移除这两个 workflow**，
@@ -89,5 +94,9 @@ slim 镜像不打插件，首次执行会被插件下载拖住（实测两个插
 
 - 首次全量构建较慢（`executableJar` 全模块 + UI vite build），依赖 `setup-gradle` /
   `setup-node` 的 GHA 缓存加速；`timeout-minutes: 90` 兜底。
-- 不启用 Enterprise、不产生费用、不接真实凭据；镜像只进私有 `ghcr.io/dolfly/kestra`。
+- 不启用 Enterprise、不产生费用、不接真实凭据；镜像只进 `ghcr.io/dolfly/kestra`
+  （dolfly 自有 GHCR 命名空间，不推公开 Docker Hub）。注意：fork 为公开仓库，GHCR 包
+  可见性随仓库为 **public**（GitHub 不允许公开仓库的容器包设为私有）；若要真正
+  「私有可见性」，需 GitHub Pro（公开仓库的私有 fork）或换用独立私有仓库承载镜像，
+  属待 dolfly 决策项。
 - 构建只在 linux/amd64；如需 arm64 后续再扩（当前无部署面）。
